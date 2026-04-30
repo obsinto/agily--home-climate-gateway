@@ -1,0 +1,3 @@
+[submodule "agily-alexa-skill"]
+	path = agily-alexa-skill
+	url = git@github.com:obsinto/alexa-skill.git

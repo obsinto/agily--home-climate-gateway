@@ -1,0 +1,23 @@
+services:
+  mosquitto:
+    image: 'eclipse-mosquitto:latest'
+    container_name: mosquitto
+    restart: unless-stopped
+    environment:
+      - 'MQTT_USERNAME=${SERVICE_USER_MOSQUITTO}'
+      - 'MQTT_PASSWORD=${SERVICE_PASSWORD_MOSQUITTO}'
+      - 'ALLOW_ANONYMOUS=${ALLOW_ANONYMOUS:-false}'
+    volumes:
+      - './mosquitto/config:/mosquitto/config'
+      - './mosquitto/data:/mosquitto/data'
+      - './mosquitto/log:/mosquitto/log'
+    ports:
+      - '1883:1883'
+    entrypoint: "sh -c \" echo 'listener 1883' > /mosquitto/config/mosquitto.conf && echo 'persistence true' >> /mosquitto/config/mosquitto.conf && echo 'persistence_location /mosquitto/data/' >> /mosquitto/config/mosquitto.conf && echo 'log_dest stdout' >> /mosquitto/config/mosquitto.conf && echo 'log_type error' >> /mosquitto/config/mosquitto.conf && echo 'log_type warning' >> /mosquitto/config/mosquitto.conf && echo 'log_type notice' >> /mosquitto/config/mosquitto.conf && echo 'allow_anonymous ${ALLOW_ANONYMOUS:-false}' >> /mosquitto/config/mosquitto.conf &&\nif [ -n \\\"$MQTT_USERNAME\\\" ] && [ -n \\\"$MQTT_PASSWORD\\\" ]; then\n  echo 'password_file /mosquitto/config/passwords' >> /mosquitto/config/mosquitto.conf &&\n  rm -f /mosquitto/config/passwords &&\n  mosquitto_passwd -b -c /mosquitto/config/passwords \\\"$MQTT_USERNAME\\\" \\\"$MQTT_PASSWORD\\\" &&\n  chown mosquitto:mosquitto /mosquitto/config/passwords &&\n  chmod 0600 /mosquitto/config/passwords;\nfi &&\nchown -R mosquitto:mosquitto /mosquitto/data /mosquitto/log && exec mosquitto -c /mosquitto/config/mosquitto.conf \"\n"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mosquitto_sub -h localhost -p 1883 -u "$MQTT_USERNAME" -P "$MQTT_PASSWORD" -t ''$$SYS/#'' -C 1 -W 5 >/dev/null 2>&1 || exit 1'
+      interval: 30s
+      timeout: 10s
+      retries: 3
